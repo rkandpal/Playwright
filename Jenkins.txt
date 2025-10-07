@@ -1,0 +1,214 @@
+****** #4 Step-by-Step Guide To Integrate Playwright with CICD Tools(Jenkins,Azure DevOps & GitHub Actions) ******
+https://www.youtube.com/watch?v=D44k45N6S58
+
+https://github.com/BakkappaN/PlaywrightwithJenkinsDemo
+
+https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-personal-access-token-classic
+
+
+The ~/.zprofile file was originally intended for time-consuming tasks at login that should not be repeated whenever a new shell was initiated. MacOS now launches any new terminal window as a login shell, loading both ~/.zprofile and ~/.zshrc files without concern for the shell startup time.
+
+
+https://www.jenkins.io/download/lts/macos/#macos-installer-for-jenkins-lts
+Install the latest LTS version: brew install jenkins-lts
+Start the Jenkins service: brew services start jenkins-lts
+Restart the Jenkins service: brew services restart jenkins-lts
+Update the Jenkins version: brew upgrade jenkins-lts
+brew services stop jenkins-lts
+
+
+https://docs.docker.com/desktop/setup/install/mac-install/
+
+****** Kubernetes Playground: Setting Up Your Mac with Minikube ******
+https://www.youtube.com/watch?v=vE8slCfnRvQ
+
+https://minikube.sigs.k8s.io/docs/start/?arch=%2Fmacos%2Farm64%2Fstable%2Fhomebrew
+brew install minikube
+kubectl get po -A
+https://minikube.sigs.k8s.io/docs/start/?arch=%2Fmacos%2Farm64%2Fstable%2Fhomebrew#Service
+
+
+****** Using Kubernetes Pods as Jenkins Pipeline Build Agents | Jenkins & Kubernetes Integration Guide ******
+https://www.youtube.com/watch?v=wQxahZUwYoM
+
+
+******	Kubernetes plugin for Jenkins ******
+https://plugins.jenkins.io/kubernetes/
+
+================================
+
+jenkins integrated with minikube on mac
+
+brew install helm
+# Create a dedicated namespace for your Jenkins installation. 
+kubectl get ns
+kubectl create namespace jenkins
+# Install Jenkins with Helm
+# Add the Jenkins Helm chart repository.
+helm repo add jenkins https://charts.jenkins.io
+helm repo update
+# Generate a values.yaml file to customize the installation for Minikube. This creates a NodePort service, allowing external access to Jenkins.
+helm show values jenkins/jenkins > jenkins-values.yaml
+# change serviceType: NodePort
+# Install Jenkins using the customized Helm chart. This command deploys the Jenkins controller to the jenkins namespace.
+helm install jenkins jenkins/jenkins -n jenkins -f jenkins-values.yaml
+# check jenkins pod
+kubectl get pods jenkins-0 -n jenkins
+kubectl logs -f jenkins-0 -c init -n jenkins
+kubectl get svc -n jenkins
+# get jenkins admin password
+printf $(kubectl get secret --namespace jenkins jenkins -o jsonpath="{.data.jenkins-admin-password}" | base64 --decode);echo
+S2K7BdZNyY95uKDyRJ5Brz
+# launch jenkins. This command will open a browser window to the Jenkins dashboard. 
+minikube service jenkins -n jenkins
+# log into jenkins UI using admin / S2K7BdZNyY95uKDyRJ5Brz
+# check Cloud kubernetes Configuration
+# create new pipeline job
+pipeline {
+  agent {
+    kubernetes {
+      yaml '''
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          labels:
+            some-label: some-label-value
+        spec:
+          containers:
+          - name: maven
+            image: maven:3.9.9-eclipse-temurin-17
+            command:
+            - cat
+            tty: true
+          - name: busybox
+            image: busybox
+            command:
+            - cat
+            tty: true
+        '''
+      retries 2
+    }
+  }
+  stages {
+    stage('Run maven') {
+      steps {
+        container('maven') {
+          sh 'mvn -version'
+        }
+        container('busybox') {
+          sh '/bin/busybox'
+        }
+      }
+    }
+  }
+}
+# watch pods 
+kubectl get pods -n jenkins --watch
+
+================================
+
+# https://playwright.dev/docs/ci#jenkins
+
+pipeline {
+  agent {
+    kubernetes {
+      yaml '''
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          labels:
+            some-label: some-label-value
+        spec:
+          containers:
+          - name: playwright
+            image: mcr.microsoft.com/playwright:v1.56.0-noble
+            command:
+            - cat
+            tty: true            
+        '''
+      retries 2
+    }
+  }
+  stages {
+    stage('Run playwright test') {
+      steps {
+        container('playwright') {
+          sh 'npm ci'
+          sh 'npx playwright test'
+        }
+      }
+    }
+  }
+}
+
+
+# load playwright docker image to minikube cache
+minikube image load IMAGE_NAME:TAG
+docker pull mcr.microsoft.com/playwright:v1.51.1-noble
+minikube image load mcr.microsoft.com/playwright:v1.51.1-noble
+/Users/rakeshkandpal/.minikube/cache/images
+
+# get pod details
+kubectl describe pod test-0-playwright-1-d6wnw-x5950-wdvcl -n jenkins
+
+================================
+
+
+https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-personal-access-token-classic
+
+git init
+git add *
+git commit -m "first commit"
+git branch -M main
+git remote add origin https://github.com/rkandpal/Playwright.git
+
+
+Jenkins -> credentials -> username with password -> rkandpal / <Personal access tokens>
+
+
+pipeline {
+  agent {
+    kubernetes {
+      yaml '''
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          labels:
+            some-label: some-label-value
+        spec:
+          containers:
+          - name: playwright
+            image: mcr.microsoft.com/playwright:v1.51.1-noble
+            command:
+            - cat
+            tty: true
+        '''
+      retries 2
+    }
+  }
+  stages {
+    stage('Checkout') {
+        steps {
+            container('playwright') {
+                git url: 'https://github.com/rkandpal/Playwright.git', credentialsId: '	5aac4e90-6204-46a1-9b63-7c38ed773a66', branch: 'main'
+            }
+        }
+    }
+    stage('Run playwright test') {
+      steps {
+        container('playwright') {
+          sh 'pwd'
+          sh 'ls -la'
+          sh 'npm ci'
+          sh 'npx playwright test'
+        }
+      }
+    }
+  }
+}
+
+================================
+
+
+
+
